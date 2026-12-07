@@ -266,21 +266,6 @@ function T.Defer(starter, timeoutSeconds)
 	return { mcpDeferred = starter, timeout = timeoutSeconds or 60 }
 end
 
---- Whether a deferred tool's call was already answered (it may have timed out).
-function T.IsSettled(resolve)
-	local entry = resolverEntries[resolve]
-	return entry ~= nil and entry.done == true
-end
-
--- Work spread over frames: functions called every frame until they return true.
-local frameTasks = { }
-
---- Call fn() once per frame, between frames like a tool, until it returns
---- true. An error stops it (and is printed to the console).
-function T.EachFrame(fn)
-	t_insert(frameTasks, fn)
-end
-
 --- Run fn(...) and pass its result, or its failure message, to a deferred
 --- tool's resolve. Use it for work done in a callback PoB calls later (a
 --- download finishing), where a T.Fail would otherwise escape into PoB.
@@ -441,24 +426,8 @@ local function callTool(def, args, finish)
 	return complete(ok, result, message)
 end
 
---- Called every frame by the server: runs the frame tasks and fails deferred
---- calls that took too long.
+--- Called every frame by the server: fails deferred calls that took too long.
 function M.OnFrame()
-	for i = #frameTasks, 1, -1 do
-		local task = frameTasks[i]
-		local ok, finished = pcall(task)
-		if not ok then
-			ConPrintf("MCP server: %s", tostring(finished))
-		end
-		if not ok or finished then
-			for j = #frameTasks, 1, -1 do
-				if frameTasks[j] == task then
-					t_remove(frameTasks, j)
-					break
-				end
-			end
-		end
-	end
 	local now = os.clock()
 	for i = #pending, 1, -1 do
 		local entry = pending[i]
@@ -611,7 +580,7 @@ M.instructions = table.concat({
 
 -- Tool files, one per area of the UI.
 -- One failing file must not take the others down.
-for _, name in ipairs({ "Build", "Tree", "Items", "Trade", "Skills", "Config", "Calcs", "Compare", "Capture" }) do
+for _, name in ipairs({ "Build", "Tree", "Items", "Trade", "Skills", "Config", "Calcs", "Compare" }) do
 	local ok, err = pcall(LoadModule, "Modules/McpTools/" .. name, T)
 	if not ok then
 		ConPrintf("MCP server: could not load the %s tools: %s", name, tostring(err))

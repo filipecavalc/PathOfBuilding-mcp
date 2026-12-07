@@ -189,8 +189,6 @@ local function collectCells(calcsTab)
 								hasBreakdown = colData[1] ~= nil,
 								shown = rowShown and calcsTab:CheckFlag(colData) and true or false,
 								colData = colData,
-								rowData = rowData,
-								sectionControl = section,
 							})
 						end
 					end
@@ -386,12 +384,6 @@ local function findCell(calcsTab, cells, stat, sectionName)
 	end
 	return pool[1]
 end
-
--- For ui_capture, which finds the cells it draws boxes for the same way.
-T.CalcsCells = collectCells
-T.CalcsFindCell = findCell
-T.CalcsText = text
-T.CalcsNormalise = normalise
 
 T.Tool {
 	name = "calcs_breakdown",
