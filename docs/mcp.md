@@ -60,9 +60,6 @@ so you can see what a client did.
   queue and rate limits and only reads listings: nothing is bought or sent to sellers. `trade_price` does the same, runs
   at most three searches per item, and converts prices with the official Currency Exchange rates Path of Building
   downloads (kept for an hour). Build links are downloaded by Path of Building itself. Nothing is uploaded.
-- `ui_capture` writes a PNG to `SimpleGraphic/Screenshots` in Path of Building's folder, the same file Ctrl+PrintScreen
-  writes. It may scroll the side bar or the Calcs tab, show the Calcs tab, or draw the UI at a larger scale for that one
-  frame; all of that is put back before it answers, and the UI scaling setting itself is never changed.
 
 ## Tools
 
@@ -104,7 +101,6 @@ Tools are grouped by the part of the window they work on. Read-only tools are ma
 | | `compare_copy` | Copy tree, items, skills or config from a compared build |
 | Party | `party` | Party members and their effects |
 | Import | `import_character` | Import a character through the Path of Exile login |
-| Window | `ui_capture` | Path of Building's own screenshot of its window, with the pixel box of each side bar or Calcs value asked for |
 
 The server also offers four prompts (`analyze_build`, `compare_with_guide`, `best_upgrade`, `timeless_jewel`) and the
 open build's XML as the resource `pob://build/current.xml`.
