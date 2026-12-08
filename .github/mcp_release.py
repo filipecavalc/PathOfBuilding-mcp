@@ -52,6 +52,8 @@ FORBIDDEN_PREFIXES = ["spec/", "docs/", "Export/", "Builds/", ".github/"]
 INSTALLER_SCRIPT = pathlib.Path(__file__).with_name("mcp_installer.nsi")
 # Added by the installer: makes the program keep user data in Documents, not in its own folder.
 INSTALLED_MARKER = "installed.cfg"
+# Written by the installer itself (WriteUninstaller in mcp_installer.nsi).
+UNINSTALLER = "Uninstall.exe"
 # Made in an install's folder by the program, so removed with it.
 GENERATED_DIRS = ["Update"]
 GENERATED_FILES = ["first.run", "imgui.ini", "SimpleGraphic.cfg", "SimpleGraphic.log", "poe_api_response.json"]
@@ -229,12 +231,12 @@ def verify_installer(path: str, zip_path: str) -> None:
                 continue
             packed.add(name)
     with zipfile.ZipFile(zip_path) as zf:
-        expected = {name for name in zf.namelist() if not name.endswith("/")} | {INSTALLED_MARKER}
+        expected = {name for name in zf.namelist() if not name.endswith("/")} | {INSTALLED_MARKER, UNINSTALLER}
     errors = [f"'{name}' is in the zip but not in the installer" for name in sorted(expected - packed)]
     errors += [f"'{name}' is in the installer but not in the zip" for name in sorted(packed - expected)]
     if errors:
         sys.exit("Installer check failed:\n  " + "\n  ".join(errors))
-    print(f"{path}: holds the {len(expected) - 1} files of {zip_path} and {INSTALLED_MARKER}")
+    print(f"{path}: holds the {len(expected) - 2} files of {zip_path}, {INSTALLED_MARKER} and {UNINSTALLER}")
 
 
 def cli() -> None:
