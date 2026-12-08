@@ -9,15 +9,29 @@ The server is **off by default**.
 
 ## Installing this version
 
-1. Download `PathOfBuilding-MCP-Portable.zip` from this fork's
-   [latest release](https://github.com/filipecavalc/PathOfBuilding-mcp/releases/latest).
-2. Extract it to a new, empty folder (not over another Path of Building) and run `Path of Building.exe`.
+1. Download `PathOfBuilding-MCP-Setup.exe` from this fork's
+   [latest release](https://github.com/filipecavalc/PathOfBuilding-mcp/releases/latest) and run it. The installer is not
+   signed, so Windows may say it protected your PC: click *More info*, then *Run anyway*.
+2. It installs **Path of Building (MCP)** for your Windows user, without administrator rights, in
+   `%APPDATA%\Path of Building (MCP)`, with a Start menu shortcut (search for *Path of Building (MCP)*) and, if you keep
+   it ticked, a desktop shortcut.
 3. Turn the server on as described below.
 
-The folder is self-contained: its builds and settings stay in it, apart from any official Path of Building you have. To
-keep using your builds folder, set it in **Options** → *Build save path*. This version updates itself from this fork,
-the same way the official one does: Path of Building checks on start and shows *Update Ready* at the bottom left. New
-official versions reach it once they are merged into this fork and released.
+**Next to the official Path of Building.** The official installer puts Path of Building in
+`%APPDATA%\Path of Building Community`. This one has its own folder, shortcuts and entry in *Installed apps*, so
+installing, updating or uninstalling either one never touches the other. Both open the builds in
+`Documents\Path of Building\Builds`. Their settings are separate: the official program keeps `Settings.xml` there and this
+one `Settings-MCP.xml`, because the official program rewrites `Settings.xml` without the MCP server's settings. On its
+first start this one copies the official settings, if there are any, so your options and Path of Exile login carry over.
+Uninstall it from *Settings* → *Apps* → *Installed apps*; that removes the program and its shortcuts, never builds or
+settings. The program file keeps the official name, `Path of Building.exe`; the shortcuts carry the *(MCP)* name.
+
+**Portable zip.** Or download `PathOfBuilding-MCP-Portable.zip` from the same release, extract it to a new, empty folder
+(not over another Path of Building) and run `Path of Building.exe`. That folder is self-contained: its builds and settings
+(`Settings.xml`) stay in it. To keep using your builds folder, set it in **Options** → *Build save path*.
+
+Both update themselves from this fork, the same way the official one does: Path of Building checks on start and shows
+*Update Ready* at the bottom left. New official versions reach them once they are merged into this fork and released.
 
 ## Turning it on
 
@@ -45,7 +59,7 @@ so you can see what a client did.
 ## Safety
 
 - The server listens on `127.0.0.1` only, so other computers cannot reach it.
-- Every request must carry the token shown in the dialog (stored in `Settings.xml`, like the Path of Exile login).
+- Every request must carry the token shown in the dialog (stored in `Settings.xml`, or `Settings-MCP.xml` when installed, like the Path of Exile login).
   **New token** invalidates the old one. Requests with another `Host` or a foreign `Origin` header are refused, so web pages
   cannot use the server.
 - Nothing replaces the open build while it has unsaved changes, unless the client explicitly asks to discard them; clients
@@ -148,7 +162,9 @@ application. Lua changes need Path of Building restarted, and the MCP client rec
 **Releasing.** Run the *MCP release* workflow in the fork's Actions tab from `feature/mcp-server`, with the version of the
 official release it contains followed by `-mcp.N` (`2.69.0-mcp.1`, `2.69.0-mcp.2`, then `2.70.0-mcp.1` once 2.70.0 is
 merged in). It runs the specs, rewrites `manifest.xml` with `.github/mcp_release.py` (new hashes, the version, download
-URLs pointing at this fork), builds and checks the portable zip, tags `v<version>`, publishes the release, and moves the
+URLs pointing at this fork), builds and checks the portable zip and the installer made from it
+(`.github/mcp_installer.nsi`, built with NSIS on the Ubuntu runner; the script's docstring lists the commands to build
+both from a clean checkout on Linux), tags `v<version>`, publishes the release, and moves the
 fork's `master` and `beta` branches (and `mcp-release`, for installs of 2.69.0-mcp.1) to that commit. Installs read
 `manifest.xml` and download changed files from `master`: every Save in **Options** sets the install's branch to `master`,
 or `beta` with *Opt-in to weekly beta test builds* ticked, so both must hold our release. Only the workflow moves them:
