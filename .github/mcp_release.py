@@ -1,15 +1,20 @@
-"""Builds this fork's portable release of Path of Building (PoE1) with the MCP server.
+"""Builds this fork's release of Path of Building (PoE1) with the MCP server: a portable zip and an installer.
 
 Run from the repository root (Python 3.10+), in this order:
 
     python .github/mcp_release.py prepare --version 2.69.0-mcp.1 --repo owner/name
     python .github/mcp_release.py package --branch master --out PoB.zip
     python .github/mcp_release.py verify PoB.zip --version 2.69.0-mcp.1 --repo owner/name --branch master
+    python .github/mcp_release.py installer PoB.zip --version 2.69.0-mcp.1 --repo owner/name --out Setup.exe
+    python .github/mcp_release.py verify-installer Setup.exe --zip PoB.zip
 
 `prepare` rewrites manifest.xml (new hashes, the version, and download URLs that point at this
 fork instead of upstream). `package` lays the files listed in manifest.xml out as an installed
 copy, flat in the zip's root, with a manifest that names the branch installs update from.
 `verify` checks the zip the way Path of Building's update check would read it.
+`installer` builds a Windows installer (.github/mcp_installer.nsi) holding the zip's files, and
+`verify-installer` checks that it holds exactly those. Both need makensis, wrestool (icoutils) and
+7z, as on Ubuntu: `apt-get install nsis icoutils 7zip`.
 Used by .github/workflows/mcp-release.yml.
 """
 
@@ -17,7 +22,10 @@ import argparse
 import configparser
 import hashlib
 import pathlib
+import re
+import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as Et
 import zipfile
 
@@ -41,6 +49,12 @@ REQUIRED = [
 ]
 # Never in a release: tests, docs, the data exporter, the repository's builds folder.
 FORBIDDEN_PREFIXES = ["spec/", "docs/", "Export/", "Builds/", ".github/"]
+INSTALLER_SCRIPT = pathlib.Path(__file__).with_name("mcp_installer.nsi")
+# Added by the installer: makes the program keep user data in Documents, not in its own folder.
+INSTALLED_MARKER = "installed.cfg"
+# Made in an install's folder by the program, so removed with it.
+GENERATED_DIRS = ["Update"]
+GENERATED_FILES = ["first.run", "imgui.ini", "SimpleGraphic.cfg", "SimpleGraphic.log", "poe_api_response.json"]
 
 
 def fork_url(repo: str) -> str:
@@ -149,6 +163,80 @@ def verify(path: str, version: str, repo: str, branch: str) -> None:
     print(f"{path}: {len(files)} files match the manifest; updates come from {repo} ({branch})")
 
 
+def file_version(version: str) -> str:
+    """2.69.0-mcp.1 as the four numbers Windows file properties take: 2.69.0.1."""
+    match = re.fullmatch(r"(\d+\.\d+\.\d+)-mcp\.(\d+)", version)
+    if not match:
+        sys.exit(f"'{version}' is not a version like 2.69.0-mcp.1")
+    return f"{match[1]}.{match[2]}"
+
+
+def _nsis(text: str) -> str:
+    return text.replace("$", "$$")
+
+
+def installer(zip_path: str, version: str, repo: str, out: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        files = tmp / "files"
+        with zipfile.ZipFile(zip_path) as zf:
+            names = zf.namelist()
+            zf.extractall(files)
+        (files / INSTALLED_MARKER).write_bytes(b"")
+
+        icon = tmp / "icon.ico"
+        with icon.open("wb") as f:
+            subprocess.run(["wrestool", "--extract", "--type=14", str(files / "Path of Building.exe")], stdout=f, check=True)
+        if icon.stat().st_size == 0:
+            sys.exit("found no icon in Path of Building.exe")
+
+        # What an upgrade replaces and the uninstaller removes: the program's own top-level files
+        # and folders, never the whole install folder.
+        top = {pathlib.PurePosixPath(name).parts[0] for name in names} | {INSTALLED_MARKER}
+        lines = ["!macro RemoveProgramFiles"]
+        for name in sorted(top | set(GENERATED_DIRS) | set(GENERATED_FILES)):
+            if name in GENERATED_DIRS or (files / name).is_dir():
+                lines.append(f'\tRMDir /r "$INSTDIR\\{_nsis(name)}"')
+            else:
+                lines.append(f'\tDelete "$INSTDIR\\{_nsis(name)}"')
+        lines.append("!macroend")
+        program = tmp / "program.nsh"
+        program.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        defines = {
+            "VERSION": version,
+            "FILEVERSION": file_version(version),
+            "REPO": repo,
+            "PUBLISHER": repo.split("/")[0],
+            "FILES": str(files),
+            "PROGRAM": str(program),
+            "ICON": str(icon),
+            "OUTFILE": str(pathlib.Path(out).absolute()),
+        }
+        command = ["makensis", "-V2", "-INPUTCHARSET", "UTF8"]
+        command += [f"-D{key}={value}" for key, value in defines.items()]
+        subprocess.run(command + [str(INSTALLER_SCRIPT)], check=True)
+    print(f"Built {out} from {len(names)} files of {zip_path}")
+
+
+def verify_installer(path: str, zip_path: str) -> None:
+    listing = subprocess.run(["7z", "l", "-slt", "-ba", path], capture_output=True, text=True, check=True).stdout
+    packed = set()
+    for line in listing.splitlines():
+        if line.startswith("Path = "):
+            name = line[len("Path = "):].replace("\\", "/")
+            if name.startswith("$PLUGINSDIR/") or name.startswith("$R0"):
+                continue
+            packed.add(name)
+    with zipfile.ZipFile(zip_path) as zf:
+        expected = {name for name in zf.namelist() if not name.endswith("/")} | {INSTALLED_MARKER}
+    errors = [f"'{name}' is in the zip but not in the installer" for name in sorted(expected - packed)]
+    errors += [f"'{name}' is in the installer but not in the zip" for name in sorted(packed - expected)]
+    if errors:
+        sys.exit("Installer check failed:\n  " + "\n  ".join(errors))
+    print(f"{path}: holds the {len(expected) - 1} files of {zip_path} and {INSTALLED_MARKER}")
+
+
 def cli() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -163,13 +251,25 @@ def cli() -> None:
     p.add_argument("--version", required=True)
     p.add_argument("--repo", required=True)
     p.add_argument("--branch", required=True)
+    p = commands.add_parser("installer", help="build the Windows installer from the portable zip")
+    p.add_argument("zip")
+    p.add_argument("--version", required=True)
+    p.add_argument("--repo", required=True)
+    p.add_argument("--out", required=True)
+    p = commands.add_parser("verify-installer", help="check the installer holds the portable zip's files")
+    p.add_argument("installer")
+    p.add_argument("--zip", required=True)
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args.version, args.repo)
     elif args.command == "package":
         package(args.branch, args.out)
-    else:
+    elif args.command == "verify":
         verify(args.zip, args.version, args.repo, args.branch)
+    elif args.command == "installer":
+        installer(args.zip, args.version, args.repo, args.out)
+    else:
+        verify_installer(args.installer, args.zip)
 
 
 if __name__ == "__main__":

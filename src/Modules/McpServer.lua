@@ -6,9 +6,9 @@
 --
 -- It listens on 127.0.0.1 only, speaks Streamable HTTP (Modules/McpHttp,
 -- Modules/McpProtocol) and requires a bearer token that is stored in
--- Settings.xml. Sockets are non-blocking and polled once per frame from
--- main:OnFrame, so every tool runs on the main thread between frames, using
--- the same objects the UI uses (Modules/McpTools).
+-- Settings.xml (Settings-MCP.xml in installs). Sockets are non-blocking and
+-- polled once per frame from main:OnFrame, so every tool runs on the main
+-- thread between frames, using the same objects the UI uses (Modules/McpTools).
 --
 local t_insert = table.insert
 local t_remove = table.remove

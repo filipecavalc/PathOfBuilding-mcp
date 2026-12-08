@@ -86,10 +86,14 @@ function main:Init()
 	if not ignoreBuild then
 		self:SetMode("BUILD", false, "Unnamed build")
 	end
+	self.settingsFile = "Settings.xml"
 	if launch.devMode or (GetScriptPath() == GetRuntimePath() and not launch.installedMode) then
 		-- If running in dev mode or standalone mode, put user data in the script path
 		self.userPath = GetScriptPath().."/"
 	else
+		-- Installs share the official Path of Building's user folder and builds, but not its Settings.xml:
+		-- the official program rewrites that file without the MCP server's settings
+		self.settingsFile = "Settings-MCP.xml"
 		local invalidPath, errMsg
 		self.userPath, invalidPath, errMsg = GetUserPath()
 		if not self.userPath then
@@ -549,10 +553,10 @@ function main:LoadSettings(ignoreBuild)
 	if self.errorReadingSettings then
 		return true
 	end
-	local setXML, errMsg = common.xml.LoadXMLFile(self.userPath.."Settings.xml")
+	local setXML, errMsg = common.xml.LoadXMLFile(self.userPath..self.settingsFile)
 	if errMsg and errMsg:match(".*file returns nil") then
 		self.errorReadingSettings = true
-		self:OpenCloudErrorPopup(self.userPath.."Settings.xml")
+		self:OpenCloudErrorPopup(self.userPath..self.settingsFile)
 		return true
 	elseif errMsg and not errMsg:match(".*No such file or directory") then
 		self.errorReadingSettings = true
@@ -714,10 +718,10 @@ function main:LoadSharedItems()
 	if self.errorReadingSettings then
 		return true
 	end
-	local setXML, errMsg = common.xml.LoadXMLFile(self.userPath.."Settings.xml")
+	local setXML, errMsg = common.xml.LoadXMLFile(self.userPath..self.settingsFile)
 	if errMsg and errMsg:match(".*file returns nil") then
 		self.errorReadingSettings = true
-		self:OpenCloudErrorPopup(self.userPath.."Settings.xml")
+		self:OpenCloudErrorPopup(self.userPath..self.settingsFile)
 		return true
 	elseif errMsg and not errMsg:match(".*No such file or directory") then
 		self.errorReadingSettings = true
@@ -840,7 +844,7 @@ function main:SaveSettings()
 		disableScrollControlInteraction = tostring(self.disableScrollControlInteraction),
 		dpiScaleOverridePercent = tostring(self.dpiScaleOverridePercent),
 	} })
-	local res, errMsg = common.xml.SaveXMLFile(setXML, self.userPath.."Settings.xml")
+	local res, errMsg = common.xml.SaveXMLFile(setXML, self.userPath..self.settingsFile)
 	if not res then
 		launch:ShowErrMsg("Error saving 'Settings.xml': %s", errMsg)
 		return true
@@ -888,10 +892,34 @@ function main:ChangeUserPath(newUserPath, ignoreBuild)
 	self.defaultBuildPath = self.userPath.."Builds/"
 	self.buildPath = self.defaultBuildPath
 	MakeDir(self.buildPath)
+	self:CopyOfficialSettings()
 	self:LoadSettings(ignoreBuild)
 	self:LoadSharedItems()
 	self.mcpServer:Apply()
 end
+-- An install's first start begins from the official Path of Building's settings in the same folder, if any
+function main:CopyOfficialSettings()
+	if self.settingsFile == "Settings.xml" then
+		return
+	end
+	local own = io.open(self.userPath..self.settingsFile, "rb")
+	if own then
+		own:close()
+		return
+	end
+	local official = io.open(self.userPath.."Settings.xml", "rb")
+	if not official then
+		return
+	end
+	local text = official:read("*a")
+	official:close()
+	local copy = io.open(self.userPath..self.settingsFile, "wb")
+	if copy then
+		copy:write(text)
+		copy:close()
+	end
+end
+
 --- Opens the popup for the "Options" menu
 --- @param savedState table|nil optional passing of saved values, in case of reopening `{nodePowerTheme, colorPositive, ...}`
 function main:OpenOptionsPopup(savedState)
