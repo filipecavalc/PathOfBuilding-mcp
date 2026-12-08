@@ -230,13 +230,16 @@ def verify_installer(path: str, zip_path: str) -> None:
             if name.startswith("$PLUGINSDIR/") or name.startswith("$R0"):
                 continue
             packed.add(name)
+    # The uninstaller is written at install time (WriteUninstaller), not packed: some 7-Zip builds list it,
+    # others (Debian's 7zip 26.00, on the release runner) do not, so it is not checked either way.
+    packed.discard(UNINSTALLER)
     with zipfile.ZipFile(zip_path) as zf:
-        expected = {name for name in zf.namelist() if not name.endswith("/")} | {INSTALLED_MARKER, UNINSTALLER}
+        expected = {name for name in zf.namelist() if not name.endswith("/")} | {INSTALLED_MARKER}
     errors = [f"'{name}' is in the zip but not in the installer" for name in sorted(expected - packed)]
     errors += [f"'{name}' is in the installer but not in the zip" for name in sorted(packed - expected)]
     if errors:
         sys.exit("Installer check failed:\n  " + "\n  ".join(errors))
-    print(f"{path}: holds the {len(expected) - 2} files of {zip_path}, {INSTALLED_MARKER} and {UNINSTALLER}")
+    print(f"{path}: holds the {len(expected) - 1} files of {zip_path} and {INSTALLED_MARKER}")
 
 
 def cli() -> None:
